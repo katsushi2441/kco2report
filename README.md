@@ -9,6 +9,7 @@ CO2 への換算は算定省令 別表第一、荷待ち時間・荷役等時間
 数字はどれも**目安**です。荷主が国に出す届出・報告（省エネ法・物流効率化法）の値と方法は荷主が決めます。
 
 - MIT License / 株式会社エクスブリッジ
+- 導入版（kappstore）: https://kappstore.exbridge.jp/app.php?id=40f14d8f914f4c29#ref=github-kco2report
 - デモ: https://proto.exbridge.jp/kco2report/ （架空の運送会社。訪問した人ごとに別のデータベースで、2日で消えます）
 - 置き方: [docs/01_setup.md](docs/01_setup.md)
 - AI（Claude などから読む・下書きを出す MCP）: [docs/02_ai_mcp.md](docs/02_ai_mcp.md)

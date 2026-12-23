@@ -3,7 +3,7 @@
 $base = is_file(__DIR__ . '/kco2report_seido.php') ? __DIR__ : dirname((string)$_SERVER['SCRIPT_FILENAME']);   // 手元の試験ではリンクで置くので、開いた場所の表を読む
 require $base . '/kco2report_seido.php';
 $url = 'https://proto.exbridge.jp/kco2report/';
-$kapp = '';
+$kapp = '40f14d8f914f4c29';
 $title = '輸送CO2排出量の算定と荷主への報告書のシステム｜燃料法・燃費法・改良トンキロ法と荷待ち時間（Kurage 輸送CO2レポート）';
 $desc = '運送会社が荷主に渡す輸送CO2排出量と運行の報告書を作る台帳システムのデモです。車両・運転者・荷主・運行を記録し、荷主ごと・月ごとのCO2排出量を燃料法・燃費法・改良トンキロ法（経済産業省告示第66号）で算定。荷待ち時間・荷役等時間・積載率もまとめ、印刷とCSVで渡せます。運転日報のCSV取り込みつき。';
 $share = '【Kurage 輸送CO2レポート】荷主から「輸送のCO2を出して」と言われた運送会社のための台帳。燃料法・燃費法・改良トンキロ法の式と表は告示の本文で確かめた値だけ。荷待ち時間も一緒に報告書に。';
