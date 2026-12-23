@@ -1,0 +1,8 @@
+<?php
+/** Kurage 輸送CO2レポート の設定。このファイルを kco2report_config.php という名前で、kco2report.php と同じ場所に置く。 */
+define('KC_ORG_NAME', '株式会社サンプル運輸');          // 画面と報告書に出す運送会社の名前
+define('KC_ORG_INFO', '');                              // 報告書に添える住所・電話など（1行）
+define('KC_PASS', 'ここを長い合言葉に変える');          // 入る合言葉（空のままでは入れない）
+
+// AI（MCP）の窓口。空なら窓口は閉じている（docs/02_ai_mcp.md）
+define('KC_API_TOKEN', '');

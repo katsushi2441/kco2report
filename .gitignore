@@ -1,0 +1,6 @@
+outputs/
+*.sqlite
+kco2report_data/
+public/kco2report_config.php
+__pycache__/
+.env
