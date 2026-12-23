@@ -292,6 +292,8 @@ function kc_wait(array $l): array
     if ((int)$l['not_ninushi']) return array('mins' => 0, 'excluded' => (int)$m, 'from' => $from);
     return array('mins' => $m, 'excluded' => 0, 'from' => $from);
 }
+/** 運行にほかの荷主の積荷があるか（荷主に渡す明細で、ほかの荷主の行き先を出さないため）。 */
+function kc_trip_shared(array $loads, int $sid): bool { foreach ($loads as $l) if ((int)$l['shipper_id'] && (int)$l['shipper_id'] !== $sid) return true; return false; }
 function kc_loads_of(int $trip_id): array { return kc_all('SELECT * FROM loads WHERE trip_id = ? ORDER BY id', array($trip_id)); }
 /** 期間の運行を算定する（積荷ごとの行に、運行と荷主の名前を添える）。 */
 function kc_calc_range(string $from, string $to, string $method = '', int $shipper = 0, int $vehicle = 0): array
@@ -310,7 +312,7 @@ function kc_report(string $fromYm, string $toYm, string $method = '', int $shipp
 {
     $from = $fromYm . '-01'; $to = kc_month_end($toYm);
     $acc = array(); $tot = array(); $bad = array(); $methods = array();
-    $blank = fn() => array('trips' => array(), 'loads' => 0, 'weight_kg' => 0.0, 'tkm' => 0.0, 'fuel_l' => 0.0, 'gj' => 0.0, 'co2_kg' => 0.0, 'wait' => 0, 'wait_n' => 0, 'wait_excluded' => 0, 'handling' => 0, 'handling_n' => 0, 'rate_sum' => 0.0, 'rate_n' => 0, 'ng' => 0);
+    $blank = fn() => array('trips' => array(), 'loads' => 0, 'weight_kg' => 0.0, 'tkm' => 0.0, 'fuel_l' => 0.0, 'gj' => 0.0, 'co2_kg' => 0.0, 'wait' => 0, 'wait_n' => 0, 'wait_excluded' => 0, 'handling' => 0, 'handling_n' => 0, 'rates' => array(), 'ng' => 0);
     foreach (kc_calc_range($from, $to, $method, $shipper) as $x) {
         $ym = substr((string)$x['t']['run_on'], 0, 7);
         foreach ($x['loads'] as $l) {
@@ -323,14 +325,14 @@ function kc_report(string $fromYm, string $toYm, string $method = '', int $shipp
                 if ($x['c']['method'] !== '') { $a['fuel_l'] += $r['fuel_l']; $a['gj'] += $r['gj']; $a['co2_kg'] += $r['co2_kg']; } else $a['ng']++;
                 if ($r['wait'] !== null) { $a['wait'] += $r['wait']; $a['wait_n']++; } $a['wait_excluded'] += $r['wait_excluded'];
                 if ($r['handling'] !== null) { $a['handling'] += $r['handling']; $a['handling_n']++; }
-                if ($x['c']['load_rate'] !== null) { $a['rate_sum'] += $x['c']['load_rate']; $a['rate_n']++; }
+                if ($x['c']['load_rate'] !== null) $a['rates'][(int)$x['t']['id']] = (float)$x['c']['load_rate'];   // 同じ運行に同じ荷主の積荷が2件あっても1回だけ数える
                 unset($a);
             }
             if ($x['c']['method'] === '') $bad[] = array('t' => $x['t'], 'shipper' => $sid, 'why' => $x['c']['why']);
             else $methods[$sid][$x['c']['method']] = ($methods[$sid][$x['c']['method']] ?? 0) + 1;
         }
     }
-    foreach ($acc as $s => $ms) foreach ($ms as $k => $a) { $acc[$s][$k]['trips'] = count($a['trips']); $acc[$s][$k]['rate'] = $a['rate_n'] ? $a['rate_sum'] / $a['rate_n'] : null; }
+    foreach ($acc as $s => $ms) foreach ($ms as $k => $a) { $acc[$s][$k]['trips'] = count($a['trips']); $acc[$s][$k]['rate'] = $a['rates'] ? array_sum($a['rates']) / count($a['rates']) : null; }
     $names = array(); foreach (array_keys($acc) as $s) $names[$s] = kc_name('shippers', $s);
     asort($names);
     $months = array(); for ($m = $fromYm; $m <= $toYm; $m = kc_add_months($m, 1)) $months[] = $m;
@@ -622,10 +624,10 @@ function kc_page_rules(): void
        . '<tr><td>荷主の努力義務</td><td>第一種荷主・第二種荷主は、運転者の荷待ち時間等の短縮と、1回の運送ごとの貨物の重量の増加に努める（' . h(KC_BUTSURYU_EFFORT_ON) . ' 施行）</td><td>物流効率化法 第42条</td></tr>'
        . '<tr><td>特定荷主</td><td>年度の貨物の重量が ' . number_format(KC_BUTSURYU_TON) . ' トン以上の荷主は届出、指定されると中長期計画・物流統括管理者・毎年度の報告（' . h(KC_BUTSURYU_TOKUTEI_ON) . ' 施行）</td><td>物流効率化法 第45条〜第48条・施行令 第6条</td></tr>'
        . '<tr><td>省エネ法の特定荷主</td><td>貨物輸送事業者に輸送させる年度の輸送量が ' . number_format(KC_SHOENE_TONKIRO / 10000) . '万トンキロ以上の荷主は届出、指定されると毎年度、輸送のエネルギー使用量と CO2 排出量などを報告</td><td>省エネ法 第113条・第115条・施行令 第12条</td></tr>'
-       . '</table></div><p class="mut">この台帳の重量とトンキロは当社が運んだ分だけです。荷主が届出の要否を判断するには、荷主が他の運送会社に頼んだ分も足す必要があります。台帳の荷待ち時間は、入れた時刻から上の決まりで数えた目安で、「受付」は到着してすぐ受付をしたときの時刻を入れてください。</p>';
+       . '</table></div><p class="mut">この台帳の重量とトンキロは当社が運んだ分だけです。荷主が届出の要否を判断するには、荷主が他の運送会社に頼んだ分も足す必要があります。台帳の荷待ち時間は、入れた時刻から上の決まりで数えた目安で、「受付」は到着してすぐ受付をしたときの時刻を入れてください（到着より後の受付の時刻は、すぐかどうかにかかわらずそこから数えます）。時刻だけで日付を持たないので、数え始めから荷役開始までが12時間を超えるものは前後が逆とみて0分にします。日をまたいで待ったときはメモに残してください。荷主に渡す明細の CSV には運転者の名前を出さず、積合せの運行では出発地・到着地を出しません。</p>';
     echo '<h2 style="margin-top:14px">確かめていないこと（未確認）</h2><ul class="mut">'
        . '<li>告示は e-Gov 法令検索に載っていないため、国土交通省のサイトに載っている告示の PDF（令和4年経済産業省告示第84号による改正まで）の本文で確かめました。そのあとの改正の有無は官報で確かめていません。</li>'
-       . '<li>「物流分野のCO2排出量に関する算定方法ガイドライン」は、平成18年の冊子で式を確かめました。Ver.3 以降の本文と、積合せの運行で荷主に燃料を分ける方法（この台帳はトンキロの割合）がガイドラインと同じかは確かめていません。</li>'
+       . '<li>「ロジスティクス分野におけるCO2排出量算定方法 共同ガイドライン Ver.3.2」（令和5年6月）は、荷主間の按分を「輸送量での按分を現在の標準手法、区間別の貨物重量按分を目標となる標準手法」としています（3.4）。この台帳はトンキロ（輸送量）の割合で分けます。按分の単位（運行ごと）と空車の扱いがガイドラインの表 II-5 のどれに当たるかは確かめていません。</li>'
        . '<li>積合せの運行の積載率を、全部の荷主の積荷の合計で出すこと（告示は「輸送させる貨物の重量を最大積載量で除して得た率」）。</li>'
        . '<li>電気・LPG・天然ガスの車両、鉄道・船舶・航空機（告示 別表第4）。この台帳は軽油と揮発油のトラックだけを数えます。</li>'
        . '<li>荷主が届出・報告に使う様式と項目（主務省令の様式）。報告書は荷主が写して使うための一覧で、様式そのものではありません。</li>'
@@ -719,7 +721,7 @@ function kc_page_trip_edit(int $id): void
     $draft = (int)($_GET['draft'] ?? 0); $d = $draft ? kc_get('drafts', $draft) : null;
     $err = ''; $msg = ''; $v = $t ?: array('run_on' => kc_today()); $loads = $t ? kc_loads_of($id) : array();
     if (!$t && $d) { $dj = json_decode((string)$d['data'], true) ?: array(); $v = array_merge($v, array_intersect_key($dj, array_flip(array_column(kc_spec('trip'), 'k')))); $loads = array_values(array_filter((array)($dj['loads'] ?? array()), 'is_array')); }
-    if (!$t && !$d && ($cp = kc_get('trips', (int)($_GET['copy'] ?? 0)))) { $v = $cp; unset($v['id']); $v['run_on'] = kc_today(); $loads = array_map(function ($l) { unset($l['id']); return $l; }, kc_loads_of((int)$cp['id'])); }
+    if (!$t && !$d && ($cp = kc_get('trips', (int)($_GET['copy'] ?? 0)))) { $v = $cp; unset($v['id']); $loads = array_map(function ($l) { unset($l['id']); return $l; }, kc_loads_of((int)$cp['id'])); }
     if (kc_post()) {
         [$v, $err] = kc_read(kc_spec('trip'), $_POST); [$ls, $e2] = kc_read_loads($_POST); $err = $err ?: $e2; $loads = $ls;
         if (!kc_csrf_ok()) $err = '画面を開き直してから、もう一度保存してください。';
@@ -963,7 +965,8 @@ function kc_page_csv(): void
             foreach ($x['loads'] ?: array($empty) as $l) {
                 if ($only && (int)$l['shipper_id'] !== $only) continue;
                 $r = $c['loads'][(int)$l['id']] ?? null; $okm = $c['method'] !== '';
-                kc_put($o, array($tr['run_on'], $tr['trip_no'], kc_name('vehicles', (int)$tr['vehicle_id']), kc_name('drivers', (int)$tr['driver_id']), $tr['from_place'], $tr['to_place'], $tr['distance_km'], $tr['fuel_l'], $c['load_rate'] !== null ? kc_r($c['load_rate'], 1) : '', kc_method_short($c['method']), $c['why'], kc_name('shippers', (int)$l['shipper_id']), $l['item'], $l['weight_kg'], $r ? kc_r($r['dist_km'], 1) : '', $r ? kc_r($r['tkm'], 3) : '', $r && $okm ? kc_r($r['fuel_l'], 3) : '', $r && $okm ? kc_r($r['gj'], 4) : '', $r && $okm ? kc_r($r['co2_kg'], 3) : '', $l['arrive'], $l['appt'], $l['uketsuke'], $l['start'], $l['end'], $r && $r['wait'] !== null ? (string)$r['wait'] : '', $r && $r['handling'] !== null ? (string)$r['handling'] : '', $r && $r['wait_excluded'] ? (string)$r['wait_excluded'] : '', $okm ? $c['note'] : ''));
+                $shared = $only && kc_trip_shared($x['loads'], $only);
+                kc_put($o, array($tr['run_on'], $tr['trip_no'], kc_name('vehicles', (int)$tr['vehicle_id']), $only ? '' : kc_name('drivers', (int)$tr['driver_id']), $shared ? '' : $tr['from_place'], $shared ? '（積合せ）' : $tr['to_place'], $tr['distance_km'], $tr['fuel_l'], $c['load_rate'] !== null ? kc_r($c['load_rate'], 1) : '', kc_method_short($c['method']), $c['why'], kc_name('shippers', (int)$l['shipper_id']), $l['item'], $l['weight_kg'], $r ? kc_r($r['dist_km'], 1) : '', $r ? kc_r($r['tkm'], 3) : '', $r && $okm ? kc_r($r['fuel_l'], 3) : '', $r && $okm ? kc_r($r['gj'], 4) : '', $r && $okm ? kc_r($r['co2_kg'], 3) : '', $l['arrive'], $l['appt'], $l['uketsuke'], $l['start'], $l['end'], $r && $r['wait'] !== null ? (string)$r['wait'] : '', $r && $r['handling'] !== null ? (string)$r['handling'] : '', $r && $r['wait_excluded'] ? (string)$r['wait_excluded'] : '', $okm ? $c['note'] : ''));
             } }
     } else {
         $a = kc_report_args(); $r = kc_report($a['from'], $a['to'], $a['m'], $t === 'report' ? $a['shipper'] : 0);

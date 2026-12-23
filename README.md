@@ -59,12 +59,14 @@ CO2 への換算は算定省令 別表第一、荷待ち時間・荷役等時間
 
 ## 試験
 
+試験・デモ・説明ページの画像の作り方は GitHub のソースコードにあります（配布用の zip には入っていません）。
+
 ```sh
 php tests/logic_cli.php                 # 式・表・係数・荷待ち・集計・CSV・MCP（今日を 2026-12-21 に固定）
 php tests/logic_cli.php demo            # デモの見本が思ったとおりに出るか（本当の今日で）
 /usr/bin/python3 scripts/egov_fetch.py  # e-Gov 法令API から現行の版を取る
 /usr/bin/python3 tests/verify_sources.py   # 告示の PDF と e-Gov の本文で、式・別表・係数・閾値・施行日を突き合わせる
-tests/serve_local.sh 18410 demo &       # ポートは ss -ltn で空きを確かめてから。終わったら止める
-tests/serve_local.sh 18411 &
-/usr/bin/python3 tests/e2e.py http://127.0.0.1:18410/kco2report.php --plain http://127.0.0.1:18411/kco2report.php
+tests/serve_local.sh <ポート> demo &      # 空いているポートで。終わったら止める
+tests/serve_local.sh <別のポート> &
+/usr/bin/python3 tests/e2e.py http://127.0.0.1:<ポート>/kco2report.php --plain http://127.0.0.1:<別のポート>/kco2report.php
 ```

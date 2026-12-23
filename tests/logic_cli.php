@@ -133,6 +133,11 @@ ok('自動の内訳：燃料ありは燃料法、無ければ燃費法（実測�
 $r2 = kc_report('2026-11', '2026-11', 'tonkiro', $sA);
 ok('改良トンキロ法を選ぶと：式2件・別表第3 1件・最大積載量なし1件は算定できない', array($r2['methods'][$sA], $r2['acc'][$sA]['total']['ng']), array(array('tonkiro' => 2, 'tonkiro_t' => 1), 1));
 ok('年度の当社分の重量（荷主A）', round(kc_fy_volume($sA, 2026)['weight_t'], 3), 4.0);
+// 平均積載率は運行ごとに1回：荷主A の積荷2件（1000＋500kg → 40%）の運行と、3000kg（80%）の運行 → (40＋80)÷2＝60%
+$mk($vA, '2026-10-05', '100', '30', array(array('shipper_id' => $sA, 'weight_kg' => '1000', 'dist_km' => '50'), array('shipper_id' => $sA, 'weight_kg' => '500', 'dist_km' => '30')));
+$mk($vA, '2026-10-06', '100', '30', array(array('shipper_id' => $sA, 'weight_kg' => '3000', 'dist_km' => '50')));
+ok('平均積載率は運行ごとに1回数える（60%）', round(kc_report('2026-10', '2026-10', 'auto', $sA)['acc'][$sA]['2026-10']['rate'], 6), 60.0);
+ok('積合せの判定：荷主A と B の運行は積合せ・A だけの運行は違う', array(kc_trip_shared(kc_loads_of($t1), $sA), kc_trip_shared(array(array('shipper_id' => $sA)), $sA)), array(true, false));
 
 echo "■ 運転日報の CSV\n";
 $csv = "日付,運行番号,車両,運転者,出発地,到着地,走行距離（km）,燃料使用量（L）,荷主,品名,重量（kg）,輸送距離（km）,到着時刻,予約時刻,受付時刻,荷役開始,荷役終了,荷主都合でない\n"

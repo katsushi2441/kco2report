@@ -22,7 +22,7 @@ Claude Code・Claude Desktop・Codex などの AI から、台帳を読み、運
    define('KC_API_TOKEN', '（php -r "echo bin2hex(random_bytes(32));" で作った文字列）');
    ```
 
-2. AI を使う PC に `kco2report_mcp.php` を置き、登録します（Claude Code の例）
+2. AI を使う PC に `kco2report_mcp.php` を置き、登録します（Claude Code の例。その PC にも PHP と curl の拡張が要ります）
 
    ```sh
    claude mcp add kco2report \
